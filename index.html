@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Propostas · OctoBit Jr.</title>
+<link rel="icon" href="assets/favicon.png">
+<meta name="description" content="Gerador de orçamentos e propostas de projetos em PDF · OctoBit Jr.">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/print.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="assets/logo-branco.png" alt="OctoBit Jr.">
+    <div class="tt"><span class="tag">Orçamentos</span><h1>Proposta de Projetos</h1>
+    <p class="sub">Orçamento, etapas e PDF para o cliente. Salvo neste navegador.</p></div>
+  </header>
+
+  <div class="toolbar"><button id="novo">Novo orçamento</button></div>
+
+  <div class="stepper" role="tablist">
+    <button class="st on" data-tab="orc" role="tab"><span class="sc">1</span><span class="sl">Orçamento<small></small></span></button>
+    <button class="st" data-tab="etapas" role="tab"><span class="sc">2</span><span class="sl">Etapas do projeto<small></small></span></button>
+    <button class="st" data-tab="cfg" role="tab"><span class="sc">3</span><span class="sl">Textos e condições<small></small></span></button>
+    <button class="st" data-tab="gerar" role="tab"><span class="sc">4</span><span class="sl">Gerar PDF<small></small></span></button>
+  </div>
+
+  <!-- ============ 1. ORÇAMENTO ============ -->
+  <div class="tabp" id="tab-orc">
+    <div class="card slim"><div id="imp-orc"></div></div>
+    <div class="card" id="sd-dados">
+      <h2><span class="tl">Dados do orçamento</span><span class="sd-s" id="s-dados"></span></h2>
+        <div class="cols2">
+          <div><label>Nome do projeto</label><input type="text" id="projeto" placeholder="Ex.: Site institucional"></div>
+          <div><label>Cliente</label><input type="text" id="cliente" placeholder="Ex.: Empresa X"></div>
+          <div><label>Prazo do projeto (semanas)</label><input type="number" id="semanas" min="0" step="1" placeholder="Ex.: 24"></div>
+          <div><label>Vigência do contrato (meses)</label><input type="number" id="meses" min="0" step="1" placeholder="Ex.: 12 = 1 ano"></div>
+        </div>
+        <div class="hint">O projeto pode levar poucas semanas e o contrato valer por mais tempo (ex.: 24 semanas de projeto + 12 meses de manutenção). Custos <b>Mensal</b> são multiplicados pela vigência; custos <b>Único</b> entram uma vez só.</div>
+    </div>
+    <div class="card" id="sd-taxas">
+      <h2><span class="tl">Valor da hora, margem e impostos</span><span class="sd-s" id="s-taxas"></span></h2>
+        <div class="cols">
+          <div><label>Valor da hora (R$)</label><input type="number" id="vh" min="0" step="0.01"></div>
+          <div><label>Margem de lucro (%)</label><input type="number" id="margem" min="0" step="0.1"></div>
+          <div><label>Impostos (% do preço final)</label><input type="number" id="imposto" min="0" max="99" step="0.1"></div>
+        </div>
+        <div class="hint">Ficam salvos para os próximos orçamentos, mas você pode alterar quando quiser.</div>
+    </div>
+    <div class="card" id="sd-horas">
+      <h2><span class="tl">Horas de trabalho</span><span class="sd-s" id="s-horas"></span></h2>
+        <div id="horas"></div>
+        <button class="addrow" id="addH">+ Adicionar etapa de trabalho</button>
+        <div class="sec-total" id="totH"></div>
+    </div>
+    <div class="card" id="sd-custos">
+      <h2><span class="tl">Custos do projeto</span><span class="sd-s" id="s-custos"></span></h2>
+        <div class="subh"><span>Custos padrão <small>marque os que se aplicam</small></span></div>
+        <div id="padrao"></div>
+        <button class="addrow" id="addP">+ Adicionar custo padrão</button>
+        <div class="hint">Os custos padrão ficam salvos e aparecem em todo novo orçamento. Escolha se cada custo é <b>Único</b> ou <b>Mensal</b>.</div>
+        <hr class="sepl">
+        <div class="subh"><span>Custos adicionais <small>só deste orçamento</small></span></div>
+        <div id="extras"></div>
+        <button class="addrow" id="addC">+ Adicionar custo adicional</button>
+    </div>
+    <div class="card" id="sd-desc">
+      <h2><span class="tl">Desconto</span><span class="sd-s" id="s-desc"></span></h2>
+        <div class="dsc">
+          <select id="descTipo"><option value="%">%</option><option value="R$">R$</option></select>
+          <input type="number" id="descVal" min="0" step="0.01" placeholder="0">
+        </div>
+        <div class="hint">Aplicado sobre o total do contrato, de forma proporcional entre o pagamento único e a mensalidade.</div>
+    </div>
+
+    <div class="total bar"><span>Total do contrato</span><b id="final1">R$ 0,00</b></div>
+    <div class="nav"><button class="prim" data-tab="etapas">Continuar →</button></div>
+  </div>
+
+  <!-- ============ 2. ETAPAS ============ -->
+  <div class="tabp" id="tab-etapas" hidden>
+    <div class="seg">
+      <button data-etapas="1">Sim, incluir etapas<small>descrição, fases e cronograma no PDF</small></button>
+      <button data-etapas="0">Não, só o orçamento<small>o PDF terá apenas o orçamento</small></button>
+    </div>
+    <div class="hint" id="etapasOff" hidden>Sem etapas: o PDF sai só com o orçamento. O que você já preencheu aqui fica guardado.</div>
+    <div id="etapasBody">
+      <div class="card slim"><div id="imp-etapas"></div></div>
+    <div class="card" id="sd-escopo">
+      <h2><span class="tl">Descrição do projeto</span><span class="sd-s" id="s-escopo"></span></h2>
+        <label>Texto em Markdown (visão geral, objetivos, premissas…)</label>
+        <textarea id="escopo" style="min-height:180px" placeholder="### Visão geral&#10;Texto sobre o projeto…&#10;&#10;### Objetivos&#10;- Objetivo 1&#10;- Objetivo 2"></textarea>
+    </div>
+    <div class="card" id="sd-fases">
+      <h2><span class="tl">Fases do projeto</span><span class="sd-s" id="s-fases"></span></h2>
+        <div id="fases"></div>
+        <button class="addrow" id="addF">+ Adicionar fase</button>
+        <div class="sec-total" id="totF"></div>
+    </div>
+
+    </div>
+    <div class="nav"><button class="prim" data-tab="cfg">Continuar →</button></div>
+  </div>
+
+  <!-- ============ 3. CONFIGURAÇÕES DO PDF ============ -->
+  <div class="tabp" id="tab-cfg" hidden>
+    <div class="card" id="sd-txt">
+      <h2><span class="tl">Textos do investimento e formas de pagamento</span><span class="sd-s" id="s-txt"></span></h2>
+        <label>Sobre o valor do projeto (pagamento único)</label>
+        <textarea id="descUnico" style="min-height:80px"></textarea>
+        <label style="margin-top:12px">Sobre a mensalidade</label>
+        <textarea id="descMensal" style="min-height:100px"></textarea>
+        <label style="margin-top:12px">Formas de pagamento (Markdown)</label>
+        <textarea id="pagamento" style="min-height:130px"></textarea>
+        <div class="hint">Use <b>{semanas}</b> e <b>{meses}</b> nos textos: o PDF troca pelo prazo do projeto e pela vigência do contrato.</div>
+    </div>
+    <div class="card" id="sd-cond">
+      <h2><span class="tl">Condições comerciais e validade</span><span class="sd-s" id="s-cond"></span></h2>
+        <div class="cols2"><div><label>Validade da proposta (dias)</label><input type="number" id="validade" min="0" step="1"></div></div>
+        <label style="margin-top:12px">Observações e condições (Markdown)</label>
+        <textarea id="condicoes" style="min-height:130px"></textarea>
+    </div>
+
+    <div class="nav"><button class="prim" data-tab="gerar">Continuar →</button></div>
+  </div>
+
+  <!-- ============ 4. GERAR PDF ============ -->
+  <div class="tabp" id="tab-gerar" hidden>
+    <div class="card">
+      <h2><span class="tl">Resumo da proposta</span></h2>
+      <div class="meta" id="meta"></div>
+      <div class="sumgrid">
+        <div class="sum" id="sum"></div>
+        <div>
+          <div class="total" style="margin-top:0"><span>Total do contrato</span><b id="final">R$ 0,00</b></div>
+          <div class="split" id="split"></div>
+          <div class="hint" id="info"></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h2><span class="tl">Gerar documento</span></h2>
+      <div class="pend" id="pend"></div>
+      <div class="actions">
+        <button class="prim" id="pdf">Gerar PDF</button>
+        <button id="copiar">Copiar resumo</button>
+        <button id="empBtn" class="ghost">Editar informações da OctoBit no PDF</button>
+      </div>
+      <div class="hint">Na janela de impressão, escolha <b>Salvar como PDF</b> e ligue <b>Gráficos de segundo plano</b>.</div>
+    </div>
+    <div class="card" id="empPanel" hidden>
+      <h2><span class="tl">Informações da OctoBit no PDF</span><span class="sd-s" id="s-emp"></span></h2>
+<div class="cols2">
+          <div><label>E-mail</label><input type="text" id="e_email" placeholder="contato@octobitjr.com.br"></div>
+          <div><label>Telefone</label><input type="text" id="e_telefone" placeholder="(00) 00000-0000"></div>
+          <div><label>Site</label><input type="text" id="e_site" placeholder="www.octobitjr.com.br"></div>
+          <div><label>CNPJ</label><input type="text" id="e_cnpj" placeholder="00.000.000/0001-00"></div>
+          <div style="grid-column:1/-1"><label>Endereço</label><input type="text" id="e_endereco" placeholder="Rua, nº — Bairro, Cidade/UF, CEP"></div>
+        </div>
+        <div class="hint">Aparecem no rodapé de todas as páginas e na contracapa do PDF. Ficam salvas para os próximos orçamentos.</div>
+    </div>
+  </div>
+
+  <footer>OctoBit Jr. · a tecnologia move o mundo</footer>
+</div>
+
+<div id="print"></div>
+
+<script src="js/utils.js"></script>
+<script src="js/markdown.js"></script>
+<script src="js/state.js"></script>
+<script src="js/calc.js"></script>
+<script src="js/render.js"></script>
+<script src="js/importer.js"></script>
+<script src="js/pdf.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

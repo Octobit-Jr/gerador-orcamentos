@@ -1,0 +1,147 @@
+/* Layout do PDF (proposta para o cliente) — só vale na impressão.
+   As regras de @page (rodapé, numeração) são geradas em js/pdf.js */
+@media print {
+  :root { color-scheme:light !important; }
+  html, body { background:#fff !important; background-image:none !important; color:#1d1d1f !important; margin:0; }
+  .wrap, dialog { display:none !important; }
+  #print { display:block; font:10.5pt/1.55 Roboto, Arial, sans-serif; color:#1d1d1f; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  #print * { box-sizing:border-box; }
+  #print img { display:block; }
+
+  /* ---------- capa e contracapa ---------- */
+  #print .cover, #print .back { page:cover; position:relative; width:210mm; height:296.4mm; overflow:hidden; padding:22mm 20mm 20mm;
+    display:flex; flex-direction:column; justify-content:space-between; color:#fff; background:#010101; break-after:page; }
+  #print .back { break-after:auto; }
+  #print .cover::before, #print .back::before { content:""; position:absolute; right:-70mm; top:-50mm; width:190mm; height:190mm; border-radius:50%;
+    background:radial-gradient(circle, rgba(118,27,239,.85) 0%, rgba(78,18,159,.35) 45%, transparent 68%); }
+  #print .cover::after, #print .back::after { content:""; position:absolute; left:-60mm; bottom:-70mm; width:150mm; height:150mm; border-radius:50%;
+    background:radial-gradient(circle, rgba(187,246,126,.22) 0%, transparent 65%); }
+  #print .cover > *, #print .back > * { position:relative; z-index:1; }
+  #print .cv-top img { height:30mm; }
+  #print .cv-k { font-size:10pt; font-weight:700; letter-spacing:.32em; text-transform:uppercase; color:#bbf67e; }
+  #print .cover h1, #print .back h1 { font-size:42pt; line-height:1.05; margin:8mm 0 0; font-weight:700; letter-spacing:-.02em; color:#fff; max-width:165mm; }
+  #print .cv-line { width:26mm; height:1.6mm; background:#bbf67e; border-radius:2mm; margin:9mm 0; }
+  #print .cv-for { font-size:12pt; color:#cfcfd4; }
+  #print .cv-for b { display:block; font-size:19pt; color:#fff; margin-top:1mm; }
+  #print .cv-bot { display:flex; gap:12mm; border-top:1px solid rgba(255,255,255,.2); padding-top:6mm; font-size:11pt; font-weight:500; }
+  #print .cv-bot span, #print .bk-c span { display:block; font-size:7.5pt; letter-spacing:.18em; text-transform:uppercase; color:#9d9da4; font-weight:400; margin-bottom:1mm; }
+  #print .bk-t { font-size:13pt; color:#cfcfd4; max-width:120mm; line-height:1.5; margin:0; }
+  #print .bk-c { display:grid; grid-template-columns:1fr 1fr; gap:6mm 10mm; border-top:1px solid rgba(255,255,255,.2); padding-top:7mm; font-size:10.5pt; }
+
+  /* ---------- páginas de conteúdo ---------- */
+  #print .sec { break-before:page; }
+  #print .sh { display:flex; align-items:center; gap:5mm; margin:0 0 8mm; padding-bottom:5mm; border-bottom:2px solid #761bef; }
+  #print .sh-n { font-size:34pt; font-weight:700; line-height:1; color:#761bef; }
+  #print .sh small { display:block; font-size:8pt; letter-spacing:.2em; text-transform:uppercase; color:#8a8a92; }
+  #print .sh h2 { margin:1mm 0 0; font-size:22pt; line-height:1.1; color:#010101; letter-spacing:-.01em; }
+  #print h3.sub { font-size:11pt; letter-spacing:.14em; text-transform:uppercase; color:#4e129f; margin:9mm 0 3mm; break-after:avoid; }
+
+  /* cartões de informação */
+  #print .cards { display:grid; grid-template-columns:repeat(2,1fr); gap:4mm; margin-bottom:8mm; }
+  #print .ci { border:1px solid #e4e2ea; border-left:3px solid #761bef; border-radius:2.5mm; padding:3.5mm 4.5mm; background:#faf9fd; }
+  #print .ci span { display:block; font-size:7.5pt; letter-spacing:.14em; text-transform:uppercase; color:#8a8a92; }
+  #print .ci b { font-size:12pt; color:#010101; }
+
+  /* markdown */
+  #print .md h3, #print .md h4, #print .md h5, #print .md h6 { color:#010101; margin:6mm 0 2mm; break-after:avoid; }
+  #print .md h3 { font-size:14pt; padding-left:3mm; border-left:3px solid #bbf67e; }
+  #print .md h4 { font-size:12pt; color:#4e129f; } #print .md h5, #print .md h6 { font-size:10.5pt; }
+  #print .md p { margin:2mm 0; }
+  #print .md ul, #print .md ol { margin:2mm 0; padding-left:6mm; }
+  #print .md li { margin:1mm 0; } #print .md li::marker { color:#761bef; font-weight:700; }
+  #print .md code { background:#f1eefb; padding:0 1.2mm; border-radius:1mm; font-size:9.5pt; }
+  #print .md pre { background:#f6f5f8; padding:3mm; border-radius:2mm; font-size:9pt; white-space:pre-wrap; }
+  #print .md blockquote { margin:3mm 0; padding:2mm 4mm; border-left:3px solid #bbf67e; background:#f7fbf1; color:#444; }
+  #print .md hr { border:none; border-top:1px solid #ddd; margin:5mm 0; }
+  #print .md a { color:#4e129f; }
+  #print .md-t { width:100%; border-collapse:collapse; margin:3mm 0; font-size:9.5pt; }
+  #print .md-t th { background:#f1eefb; color:#4e129f; text-align:left; padding:2mm 3mm; }
+  #print .md-t td { padding:2mm 3mm; border-bottom:1px solid #e8e6ee; }
+  #print .md-t tr { break-inside:avoid; }
+
+  /* fases */
+  #print .fz { display:flex; gap:5mm; border:1px solid #e4e2ea; border-radius:3.5mm; padding:5mm; margin-bottom:5mm; break-inside:avoid; }
+  #print .fz-n { flex:none; width:11mm; height:11mm; border-radius:50%; background:#761bef; color:#fff; font-size:13pt; font-weight:700; display:flex; align-items:center; justify-content:center; }
+  #print .fz-b { flex:1; min-width:0; }
+  #print .fz-t { display:flex; justify-content:space-between; align-items:center; gap:4mm; }
+  #print .fz-t h3 { margin:0; font-size:13.5pt; color:#010101; }
+  #print .pill { font-size:8.5pt; background:#f1eefb; color:#4e129f; padding:1mm 3.2mm; border-radius:99px; font-weight:500; white-space:nowrap; }
+  #print .fz p { margin:2mm 0 3mm; color:#444; }
+  #print .fz-k { font-size:7.5pt; letter-spacing:.16em; text-transform:uppercase; color:#8a8a92; margin:3mm 0 1.5mm; }
+  #print .fz ul { list-style:none; margin:0; padding:0; }
+  #print .fz li { position:relative; padding-left:6mm; margin:1.3mm 0; }
+  #print .fz li::before { content:""; position:absolute; left:0; top:1.5mm; width:3mm; height:3mm; border-radius:50%; background:#bbf67e; border:1px solid #7ca454; }
+
+  /* cronograma */
+  #print .gt { border:1px solid #e4e2ea; border-radius:3.5mm; overflow:hidden; margin-bottom:8mm; }
+  #print .gt-row { display:grid; grid-template-columns:48mm 1fr; align-items:stretch; border-bottom:1px solid #eeecf3; }
+  #print .gt-row:last-child { border-bottom:none; }
+  #print .gt-l { padding:2.6mm 3mm; font-size:9pt; display:flex; align-items:center; gap:2mm; border-right:1px solid #eeecf3; background:#faf9fd; }
+  #print .gt-l b { flex:none; width:5mm; height:5mm; border-radius:50%; background:#761bef; color:#fff; font-size:7.5pt; display:flex; align-items:center; justify-content:center; }
+  #print .gt-g { display:grid; grid-template-columns:repeat(var(--w), 1fr); align-items:center; padding:0; }
+  #print .gt-head .gt-g span { text-align:center; font-size:7pt; color:#8a8a92; padding:2mm 0; }
+  #print .gt-head .gt-l { font-size:7.5pt; letter-spacing:.14em; text-transform:uppercase; color:#8a8a92; background:#f1eefb; }
+  #print .gt-bars { background-image:linear-gradient(to right, #eeecf3 1px, transparent 1px); background-size:calc(100% / var(--w)) 100%; }
+  #print .gt-bars i { height:5mm; border-radius:2mm; background:linear-gradient(90deg,#761bef,#4e129f); margin:2.5mm 0.4mm; }
+
+  /* tabelas */
+  #print .tb { width:100%; border-collapse:collapse; font-size:10pt; }
+  #print .tb th { text-align:left; font-size:7.5pt; letter-spacing:.14em; text-transform:uppercase; color:#4e129f; background:#f1eefb; padding:2.5mm 3mm; }
+  #print .tb td { padding:3mm; border-bottom:1px solid #e8e6ee; }
+  #print .tb .r { text-align:right; white-space:nowrap; }
+  #print .tb tr { break-inside:avoid; }
+  #print .tb .sum td { font-weight:700; background:#faf9fd; border-bottom:none; }
+  #print .tb .mut td { color:#777; font-size:9.5pt; }
+
+  /* investimento */
+  #print .hero { display:grid; grid-template-columns:repeat(2,1fr); gap:5mm; margin-bottom:8mm; }
+  #print .hc { border:1px solid #e4e2ea; border-top:3px solid #761bef; border-radius:3mm; padding:6mm; background:#faf9fd; }
+  #print .hc span { display:block; font-size:7.5pt; letter-spacing:.16em; text-transform:uppercase; color:#8a8a92; }
+  #print .hc b { display:block; font-size:21pt; color:#010101; margin:2mm 0 1mm; letter-spacing:-.01em; }
+  #print .hc small { color:#777; font-size:9pt; }
+  #print .tb-inv td { font-size:11pt; }
+  #print .grand { display:flex; justify-content:space-between; align-items:center; margin-top:6mm; padding:6mm 8mm; border-radius:4mm; color:#fff;
+                  background:linear-gradient(120deg,#010101 55%,#4e129f 150%); break-inside:avoid; }
+  #print .grand span { font-size:9pt; letter-spacing:.2em; text-transform:uppercase; font-weight:700; }
+  #print .grand b { font-size:26pt; color:#bbf67e; letter-spacing:-.01em; }
+  #print .note { color:#777; font-size:9pt; margin-top:5mm; }
+
+  /* próximos passos e aceite */
+  #print .steps { display:grid; grid-template-columns:repeat(4,1fr); gap:3mm; }
+  #print .steps div { border:1px solid #e4e2ea; border-radius:3mm; padding:4mm; background:#faf9fd; text-align:center; break-inside:avoid; }
+  #print .steps b { display:flex; width:8mm; height:8mm; margin:0 auto 2mm; border-radius:50%; background:#761bef; color:#fff; align-items:center; justify-content:center; font-size:10pt; }
+  #print .steps span { font-size:9pt; font-weight:500; }
+  #print .sign { display:grid; grid-template-columns:1fr 1fr; gap:14mm; margin-top:20mm; break-inside:avoid; }
+  #print .sign i { display:block; border-top:1px solid #1d1d1f; margin-bottom:2mm; }
+  #print .sign b { display:block; font-size:10.5pt; }
+  #print .sign small { color:#777; font-size:8.5pt; }
+
+  /* investimento: textos e resumo */
+  #print .intro { font-size:10pt; line-height:1.5; color:#333; background:#f7f5fc; border-left:3px solid #761bef; padding:3mm 4.5mm; border-radius:0 2.5mm 2.5mm 0; margin:0 0 4mm; }
+  #print .vb { display:flex; justify-content:space-between; gap:8mm; border:1px solid #e4e2ea; border-radius:3.5mm; padding:3.5mm 5mm; margin-bottom:2.5mm; break-inside:avoid; }
+  #print .vb-l { flex:1; min-width:0; }
+  #print .vb-l h3 { margin:1.2mm 0 .5mm; font-size:12pt; color:#010101; }
+  #print .vb-l p { margin:.5mm 0; color:#444; font-size:9.2pt; line-height:1.45; }
+  #print .chip { display:inline-block; font-size:7.5pt; letter-spacing:.14em; text-transform:uppercase; font-weight:700; color:#4e129f; background:#f1eefb; padding:1mm 3mm; border-radius:99px; }
+  #print .chip-g { color:#3f6b17; background:#eaf8d8; }
+  #print .vb-r { flex:none; text-align:right; min-width:48mm; }
+  #print .vb-r b { display:block; font-size:17pt; color:#010101; letter-spacing:-.01em; }
+  #print .vb-r small { display:block; color:#777; font-size:9pt; margin-top:.5mm; }
+  #print .vb-r strong { color:#010101; }
+  #print .rs { margin-top:5mm; break-inside:avoid; }
+  #print .rs .tb td { padding:2.2mm 3mm; }
+  #print .rs .grand { margin-top:3mm; padding:4.5mm 7mm; }
+  #print .rs .grand b { font-size:22pt; }
+  #print .rs .note { margin-top:2.5mm; }
+  #print .rs h3.sub, #print .pay h3.sub { margin-top:0; }
+  #print .tb td small { display:block; color:#777; font-size:8.5pt; font-weight:400; }
+  #print .pay { margin-top:4mm; border:1px solid #e4e2ea; border-radius:3.5mm; padding:4mm 5mm; background:#faf9fd; break-inside:avoid; }
+  #print .pay .md p { margin:1mm 0; font-size:9.2pt; }
+  #print .pay .md li { font-size:9.2pt; margin:.4mm 0; }
+  #print .pay .md ul { margin:1mm 0; }
+  #print .cards.c4 { grid-template-columns:repeat(4,1fr); gap:2.5mm; margin-bottom:5mm; }
+  #print .cards.c4 .ci { padding:2.5mm 3mm; }
+  #print .cards.c4 .ci b { font-size:9.5pt; line-height:1.25; display:block; }
+  #print .dim { color:#777; font-size:9pt; }
+  #print .rs .grand { padding:3.8mm 7mm; }
+}
