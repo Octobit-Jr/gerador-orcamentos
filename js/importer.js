@@ -8,7 +8,10 @@ const TEMPLATE_ORC = `## Dados do orçamento
 | Cliente | |
 | Prazo (semanas) | |
 | Contrato (meses) | |
-| Desconto | |
+| Desconto no desenvolvimento | |
+| Desconto na infraestrutura | |
+| Desconto nos extras | |
+| Desconto geral | |
 
 ## Horas de trabalho
 | Etapa | Horas |
@@ -17,12 +20,17 @@ const TEMPLATE_ORC = `## Dados do orçamento
 | | |
 | | |
 
-## Custos
-| Custo | Valor (R$) | Tipo |
-|---|---|---|
-| | | |
-| | | |
-| | | |
+## Infraestrutura
+| Custo | Valor por mês (R$) |
+|---|---|
+| | |
+| | |
+| | |
+
+## Custos extras
+| Extra | Valor (R$) |
+|---|---|
+| | |
 `;
 
 /* Modelo 2: descrição e fases */
@@ -57,13 +65,14 @@ function promptOrcamento() {
   return `Você é um assistente de orçamentos de projetos de tecnologia. Vou te passar a descrição de um projeto e você deve preencher o modelo abaixo.
 
 REGRAS
-- Responda SOMENTE com o modelo preenchido em Markdown (as três tabelas), sem explicações e sem bloco de código.
+- Responda SOMENTE com o modelo preenchido em Markdown (as quatro tabelas), sem explicações e sem bloco de código.
 - Mantenha exatamente os títulos e as colunas das tabelas. Adicione quantas linhas forem necessárias.
 - Prazo (semanas) e Contrato (meses): números inteiros. Se a informação não existir, deixe em branco.
 - Horas: apenas o número, uma linha por etapa ou entregável. Se não estiver explícito, faça uma estimativa realista.
-- Custos: valor em reais, apenas o número (ex.: 150 ou 150,50). Tipo deve ser "Único" (pago uma vez) ou "Mensal" (recorrente: ferramentas, licenças, hospedagem, assinaturas).
-- Desconto: use "10%" para percentual ou só o número para reais. Deixe em branco se não houver.
-- NÃO inclua valor da hora, margem de lucro nem impostos: o sistema calcula.${pad.length ? `\n- Estes custos padrão já estão cadastrados no sistema, NÃO os repita: ${pad.join(', ')}.` : ''}
+- Infraestrutura: só custos recorrentes (ferramentas, licenças, hospedagem, assinaturas), com o valor POR MÊS em reais, apenas o número (ex.: 150 ou 150,50).
+- Descontos: use "10%" para percentual ou só o número para reais, cada um na sua linha. Deixe em branco se não houver.
+- Custos extras: pagos uma única vez, que não são desenvolvimento nem infraestrutura. Deixe a tabela vazia se não houver.
+- NÃO inclua valor da hora, margem de lucro nem impostos: o sistema calcula.${pad.length ? `\n- Estes itens de infraestrutura já estão cadastrados no sistema, NÃO os repita: ${pad.join(', ')}.` : ''}
 
 MODELO
 ${TEMPLATE_ORC}
@@ -133,7 +142,7 @@ function parseFases(body) {
 }
 
 function parseMd(text) {
-  const out = {dados: {}, horas: null, extras: null, desc: null, escopo: null, fases: null};
+  const out = {dados: {}, horas: null, extras: null, outros: null, desc: null, escopo: null, fases: null};
 
   let fb, db;
   [fb, text] = takeSection(text, 'fases');
@@ -154,23 +163,27 @@ function parseMd(text) {
     if (head[0].startsWith('campo')) {
       for (const [k, v] of body) {
         const key = norm(k); if (!v) continue;
-        if (key.includes('projeto') || key === 'nome') out.dados.nome = v;
+        if (key.includes('desconto')) {
+          const n = parseNum(v), t = key + ' ' + norm(v);
+          const alvo = /infra/.test(t) ? 'infra' : /desenv/.test(t) ? 'dev' : /extra/.test(t) ? 'extras' : 'geral';
+          if (n !== '') (out.desc ||= {})[alvo] = {tipo: v.includes('%') ? '%' : 'R$', v: n};
+        }
+        else if (key.includes('projeto') || key === 'nome') out.dados.nome = v;
         else if (key.includes('cliente')) out.dados.cliente = v;
         else if (key.includes('prazo')) out.dados.semanas = parseNum(v);
         else if (key.includes('contrato')) out.dados.meses = parseNum(v);
-        else if (key.includes('desconto')) { const n = parseNum(v); if (n !== '') out.desc = {tipo: v.includes('%') ? '%' : 'R$', v: n}; }
       }
     } else if (head.some(h => h.includes('hora'))) {
       const ih = head.findIndex(h => h.includes('hora')), list = [];
       for (const r of body) { const n = r[0] || '', h = parseNum(r[ih]); if (n || h) list.push({n, h: h || 0}); }
       if (list.length) out.horas = list;
+    } else if (head[0].startsWith('extra')) {
+      const list = [];
+      for (const r of body) { const n = r[0] || '', v = parseNum(r[1]) || 0; if (n || v) list.push({n, v}); }
+      if (list.length) out.outros = list;
     } else if (head[0].includes('custo') || head.some(h => h === 'tipo')) {
-      const iv = Math.max(1, head.findIndex(h => h.includes('valor'))), it = head.findIndex(h => h === 'tipo'), list = [];
-      for (const r of body) {
-        const n = r[0] || ''; if (!n) continue;
-        const tp = it >= 0 ? norm(r[it]) : '';
-        list.push({n, v: parseNum(r[iv]) || 0, t: /^m|mes|recorr/.test(tp) ? 'm' : 'u'});
-      }
+      const iv = Math.max(1, head.findIndex(h => h.includes('valor'))), list = [];
+      for (const r of body) { const n = r[0] || ''; if (n) list.push({n, v: parseNum(r[iv]) || 0}); }
       if (list.length) out.extras = list;
     }
   }
@@ -181,33 +194,35 @@ function parseMd(text) {
 function aplicarImport(text) {
   const r = parseMd(text), p = S.projeto;
   const temDados = Object.keys(r.dados).length > 0 || r.desc;
-  if (!temDados && !r.horas && !r.extras && !r.escopo && !r.fases)
-    throw new Error('Não encontrei nada para importar. Use um dos modelos: tabelas "Campo | Valor", "Etapa | Horas", "Custo | Valor | Tipo" ou as seções "## Descrição do projeto" e "## Fases do projeto".');
+  if (!temDados && !r.horas && !r.extras && !r.outros && !r.escopo && !r.fases)
+    throw new Error('Não encontrei nada para importar. Use um dos modelos: tabelas "Campo | Valor", "Etapa | Horas", "Custo | Valor por mês" ou as seções "## Descrição do projeto" e "## Fases do projeto".');
 
   const subst = [];
   if (r.horas && p.horas.some(x => x.n || num(x.h))) subst.push('horas de trabalho');
-  if (r.extras && p.extras.length) subst.push('custos adicionais');
+  if (r.outros && p.outros.length) subst.push('custos extras');
   if (r.escopo && p.escopo && p.escopo.trim()) subst.push('descrição do projeto');
   if (r.fases && p.fases.length) subst.push('fases');
   if (subst.length && !confirm(`Isso vai substituir: ${subst.join(', ')}. Continuar?`)) return null;
 
   const feito = [];
   if (Object.keys(r.dados).length) { Object.assign(p, r.dados); feito.push('dados do orçamento'); }
-  if (r.desc) { p.desc = r.desc; feito.push('desconto'); }
+  if (r.desc) { Object.assign(p.desc, r.desc); feito.push('desconto'); }
+  if (r.outros) { p.outros = r.outros; feito.push(`${r.outros.length} custo(s) extra(s)`); }
   if (r.horas) { p.horas = r.horas; feito.push(`${r.horas.length} etapa(s) de horas`); }
-  let aviso = '';
   if (r.extras) {
-    p.extras = r.extras; feito.push(`${r.extras.length} custo(s)`);
-    const nomes = new Set(r.extras.map(x => norm(x.n)));
-    const off = []; S.padrao.forEach((x, i) => { if (nomes.has(norm(x.n))) off.push(i); });
-    p.off = off;
-    if (off.length) aviso = ` ${off.length} custo(s) padrão com o mesmo nome foram desmarcados para não duplicar.`;
+    // mesmo nome atualiza o valor e marca o item; nome novo entra no fim da lista
+    r.extras.forEach(x => {
+      const j = S.padrao.findIndex(y => norm(y.n) === norm(x.n));
+      if (j < 0) S.padrao.push(x); else { S.padrao[j].v = x.v; p.off = p.off.filter(k => k !== j); }
+    });
+    feito.push(`${r.extras.length} item(ns) de infraestrutura`);
   }
   if (r.escopo) { p.escopo = r.escopo; feito.push('descrição do projeto'); }
   if (r.fases) { p.fases = r.fases; feito.push(`${r.fases.length} fase(s)`); }
-  if (r.escopo || r.fases) p.etapas = true;
+  // se veio a parte que estava de fora do orçamento, volta a incluir os dois
+  if ((r.horas && p.inclui === 'infra') || (r.extras && p.inclui === 'dev')) p.inclui = 'ambos';
   save(); render();
-  return `Importado: ${feito.join(', ')}.${aviso}`;
+  return `Importado: ${feito.join(', ')}.`;
 }
 
 /* ---------- painel de importação (um em cada aba) ---------- */

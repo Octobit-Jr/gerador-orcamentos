@@ -1,7 +1,8 @@
 # Orçamento de Projetos · OctoBit Jr.
 
 Site estático (HTML + CSS + JS puro, sem build e sem dependências) para montar orçamentos de projetos:
-horas de trabalho, custos únicos e mensais, desconto, importação por tabela Markdown e PDF.
+custo de desenvolvimento (horas de trabalho) e de infraestrutura (mensal), juntos ou separados,
+e de custos extras, desconto por item e geral, importação por tabela Markdown e PDF.
 
 Os dados ficam salvos no `localStorage` do navegador de quem usa (não há servidor nem banco).
 

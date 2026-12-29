@@ -1,20 +1,38 @@
 /* Desenho da tela */
-const tipoSel = (x, k, i) => `<select class="a-t ${x.t==='m'?'t-m':''}" data-k="${k}" data-i="${i}" data-f="t">
-  <option value="u" ${x.t!=='m'?'selected':''}>Único</option><option value="m" ${x.t==='m'?'selected':''}>Mensal</option></select>`;
+const quero = new Set();   // marcados na tela inicial
+
+function marcarQuero() {
+  document.querySelectorAll('[data-quero]').forEach(b => {
+    const on = quero.has(b.dataset.quero);
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+  });
+  $('seguir').disabled = !quero.size;
+}
 
 function render() {
   const p = S.projeto;
   $('projeto').value = p.nome; $('cliente').value = p.cliente;
   $('escopo').value = p.escopo || '';
+  // fases quando há desenvolvimento, manutenção quando há infraestrutura
+  const temDev = p.inclui !== 'infra', temInfra = p.inclui !== 'dev';
+  $('manutencao').value = p.manutencao || '';
+  $('sd-manut').hidden = !temInfra;
+  $('sd-fases').hidden = !temDev;
+  $('sd-imp-etapas').hidden = !temDev;
+  $('sl-etapas').textContent = !temDev ? 'Manutenção' : temInfra ? 'Fases e manutenção' : 'Etapas do projeto';
   ['email','telefone','site','cnpj','endereco'].forEach(k => $('e_'+k).value = S.cfg.empresa[k] || '');
   $('validade').value = p.validade; $('condicoes').value = p.condicoes || '';
   $('descUnico').value = p.descUnico || ''; $('descMensal').value = p.descMensal || ''; $('pagamento').value = p.pagamento || '';
-  document.querySelectorAll('[data-etapas]').forEach(b => b.classList.toggle('on', (b.dataset.etapas === '1') === !!p.etapas));
-  $('etapasBody').hidden = !p.etapas;
-  $('etapasOff').hidden = !!p.etapas;
   $('semanas').value = p.semanas; $('meses').value = p.meses;
   $('vh').value = S.cfg.vh; $('margem').value = S.cfg.margem; $('imposto').value = S.cfg.imposto;
-  $('descTipo').value = p.desc.tipo; $('descVal').value = p.desc.v;
+  Object.entries(p.desc).forEach(([k, d]) => { $(`desc-${k}-tipo`).value = d.tipo; $(`desc-${k}-v`).value = d.v; });
+  $('inicio').hidden = !!p.tipoEscolhido;
+  $('app').hidden = !p.tipoEscolhido;
+  document.querySelector('header').hidden = !p.tipoEscolhido;   // a tela inicial tem o próprio logo
+  marcarQuero();
+  $('mudarTipo').textContent = 'Tipo: ' + {ambos:'Desenvolvimento + Infraestrutura', dev:'Só desenvolvimento', infra:'Só infraestrutura'}[p.inclui] + ' · mudar';
+  $('sd-horas').hidden = p.inclui === 'infra';
+  $('sd-custos').hidden = p.inclui === 'dev';
 
   $('fases').innerHTML = p.fases.length ? p.fases.map((x,i)=>`
     <div class="fase">
@@ -41,19 +59,17 @@ function render() {
   $('padrao').innerHTML = S.padrao.length ? S.padrao.map((x,i)=>`
     <div class="row r-std">
       <input class="a-c" type="checkbox" ${p.off.includes(i)?'':'checked'} data-chk="${i}">
-      <input class="a-n" type="text" placeholder="Nome do custo" value="${esc(x.n)}" data-k="padrao" data-i="${i}" data-f="n">
-      <input class="a-v" type="number" min="0" step="0.01" placeholder="Valor" value="${x.v||''}" data-k="padrao" data-i="${i}" data-f="v">
-      ${tipoSel(x,'padrao',i)}
-      <button class="del a-d" data-del="padrao" data-i="${i}" title="Excluir custo padrão">✕</button>
-    </div>`).join('') : '<div class="hint">Nenhum custo padrão. Clique em + para definir.</div>';
+      <input class="a-n" type="text" placeholder="Nome (ex.: hospedagem)" value="${esc(x.n)}" data-k="padrao" data-i="${i}" data-f="n">
+      <input class="a-v" type="number" min="0" step="0.01" placeholder="R$ / mês" value="${x.v||''}" data-k="padrao" data-i="${i}" data-f="v">
+      <button class="del a-d" data-del="padrao" data-i="${i}" title="Excluir item de infraestrutura">✕</button>
+    </div>`).join('') : '<div class="hint">Nenhum item de infraestrutura. Clique em + para adicionar.</div>';
 
-  $('extras').innerHTML = p.extras.length ? p.extras.map((x,i)=>`
+  $('outros').innerHTML = p.outros.length ? p.outros.map((x,i)=>`
     <div class="row r-cost">
-      <input class="a-n" type="text" placeholder="Nome do custo" value="${esc(x.n)}" data-k="extras" data-i="${i}" data-f="n">
-      <input class="a-v" type="number" min="0" step="0.01" placeholder="Valor" value="${x.v||''}" data-k="extras" data-i="${i}" data-f="v">
-      ${tipoSel(x,'extras',i)}
-      <button class="del a-d" data-del="extras" data-i="${i}" title="Remover">✕</button>
-    </div>`).join('') : '<div class="hint">Clique em + para adicionar um custo (nome, valor e se é único ou mensal).</div>';
+      <input class="a-n" type="text" placeholder="Nome (só para seu controle)" value="${esc(x.n)}" data-k="outros" data-i="${i}" data-f="n">
+      <input class="a-v" type="number" min="0" step="0.01" placeholder="R$" value="${x.v||''}" data-k="outros" data-i="${i}" data-f="v">
+      <button class="del a-d" data-del="outros" data-i="${i}" title="Remover">✕</button>
+    </div>`).join('') : '';
 
   calc();
 }
@@ -67,25 +83,28 @@ function calc() {
     q.meses ? `Contrato de ${q.meses} ${q.meses>1?'meses':'mês'}` : ''
   ].filter(Boolean).map(t=>`<span class="pill">${t}</span>`).join('');
 
-  const lines = [
-    [`Mão de obra (${q.horas.toLocaleString('pt-BR')} h)`, brl(q.mao)],
-    ['Custos únicos', brl(q.cUnico)],
-    [`Custos mensais (${brl(q.cMensal)} × ${q.meses})`, brl(q.cMensal*q.meses)],
-    ['Subtotal', brl(q.sub)],
+  const linha = (a, b) => `<div><span>${a}</span><span>${b}</span></div>`;
+  const interno = [
+    q.temDev ? [`Mão de obra (${q.horas.toLocaleString('pt-BR')} h)`, brl(q.mao)] : null,
+    q.temInfra ? [`Infraestrutura (${brl(q.cInfra)} × ${q.meses})`, brl(q.cInfra*q.meses)] : null,
+    q.cExtras ? ['Custos extras', brl(q.cExtras)] : null,
     [`Margem de lucro (${q.margem}%)`, brl(q.lucro)],
     [`Impostos (${q.imposto}%)`, brl(q.impVal)]
-  ];
-  if (q.desconto) lines.push(['Desconto', '− '+brl(q.desconto)]);
-  $('sum').innerHTML = lines.map(([a,b])=>`<div><span>${a}</span><span>${b}</span></div>`).join('');
+  ].filter(Boolean);
+  $('sum').innerHTML = '<p class="sum-k">Composição interna (não vai para o PDF)</p>'
+    + interno.map(([a, b]) => linha(a, b)).join('');
+  $('tab-res').innerHTML = tabelaResumo(q, 'res');
+  $('tab-res-orc').innerHTML = tabelaResumo(q, 'res');
   $('final').textContent = brl(q.total);
   $('split').innerHTML = `
-    <div><span>Pagamento único</span><b>${brl(q.finalUnico)}</b><small>implantação / projeto</small></div>
-    <div><span>Mensalidade</span><b>${brl(q.finalMensal)}</b><small>${q.meses ? `× ${q.meses} = ${brl(q.finalMensal*q.meses)}` : 'sem contrato definido'}</small></div>`;
+    <div><span>Desenvolvimento</span><b>${brl(q.finalDev)}</b><small>pagamento único</small></div>
+    ${q.finalExtras ? `<div><span>Custos extras</span><b>${brl(q.finalExtras)}</b><small>pagamento único</small></div>` : ''}
+    <div><span>Infraestrutura</span><b>${brl(q.finalMensal)}</b><small>${q.meses ? `× ${q.meses} = ${brl(q.finalMensal*q.meses)}` : 'sem contrato definido'}</small></div>`;
 
   const info = [];
   if (q.semanas && q.horas) info.push(`≈ ${(q.horas/q.semanas).toLocaleString('pt-BR',{maximumFractionDigits:1})} h de trabalho por semana.`);
-  if (q.horas) info.push(`Pagamento único equivale a ${brl(q.finalUnico/q.horas)} por hora.`);
-  if (q.mensais.length && !q.meses) info.push('<span class="warn">Há custos mensais, mas o tempo de contrato está zerado.</span>');
+  if (q.horas) info.push(`Desenvolvimento equivale a ${brl(q.finalDev/q.horas)} por hora.`);
+  if (q.itens.length && !q.meses) info.push('<span class="warn">Há custo de infraestrutura, mas o tempo de contrato está zerado.</span>');
   $('info').innerHTML = info.join('<br>');
   $('final1').textContent = brl(q.total);
   resumos(q); stepper(q);
@@ -100,27 +119,42 @@ function resumos(q) {
   set('dados', dados ? `${dados}${q.semanas ? ' · ' + q.semanas + ' sem.' : ''}${q.meses ? ' · ' + q.meses + ' meses' : ''}` : 'Não preenchido', dados);
   set('taxas', `${brl(q.vh)}/h · margem ${q.margem}% · impostos ${q.imposto}%`, true);
   set('horas', q.horas ? `${q.horas.toLocaleString('pt-BR')} h · ${brl(q.mao)}` : 'Nenhuma hora', q.horas);
-  const nCustos = q.unicos.length + q.mensais.length;
-  set('custos', nCustos ? `${nCustos} item(ns) · único ${brl(q.cUnico)} · mensal ${brl(q.cMensal)}` : 'Nenhum custo', nCustos);
-  set('desc', q.desconto ? `− ${brl(q.desconto)}` : 'Sem desconto', q.desconto);
+  set('custos', q.itens.length ? `${q.itens.length} item(ns) · ${brl(q.cInfra)}/mês` : 'Nenhum custo', q.itens.length);
+  set('outros', q.cExtras ? `${q.extras.length} item(ns) · ${brl(q.cExtras)}` : 'Nenhum', q.cExtras);
+  [['dev', q.dDev], ['infra', q.dInfra], ['extras', q.dExtras], ['geral', q.dGeral]]
+    .forEach(([k, d]) => set('desc-' + k, d ? `− ${brl(d)}` : 'Sem desconto', d));
   const palavras = (p.escopo || '').trim() ? p.escopo.trim().split(/\s+/).length : 0;
   set('escopo', palavras ? `${palavras} palavras` : 'Vazia', palavras);
   set('fases', q.fases.length ? `${q.fases.length} fase(s) · ${q.semanasFases} semana(s)` : 'Nenhuma fase', q.fases.length);
+  const temManut = !!(p.manutencao || '').trim();
+  set('manut', temManut ? (p.manutencao === MANUTENCAO_PADRAO ? 'Texto padrão' : 'Personalizado') : 'Vazio', temManut);
   set('emp', [e.email, e.site].filter(Boolean).join(' · ') || 'Não preenchido', e.email);
   const padrao = p.descUnico === DESC_UNICO_PADRAO && p.descMensal === DESC_MENSAL_PADRAO && p.pagamento === PAGAMENTO_PADRAO;
   set('txt', padrao ? 'Texto padrão' : 'Personalizado', true);
   set('cond', `Validade ${Math.round(num(p.validade))} dias${p.condicoes === CONDICOES_PADRAO ? ' · texto padrão' : ' · personalizado'}`, true);
 }
 
+// descrições obrigatórias que ainda não foram preenchidas
+function faltaDescrever(q) {
+  const L = [];
+  if (q.temDev && !q.fases.length) L.push('Etapas: adicione as fases do projeto');
+  if (q.temInfra && !(q.p.manutencao || '').trim()) L.push('Manutenção: descreva as características');
+  return L;
+}
+
+const textosPadrao = p => p.descUnico === DESC_UNICO_PADRAO && p.descMensal === DESC_MENSAL_PADRAO
+  && p.pagamento === PAGAMENTO_PADRAO && p.condicoes === CONDICOES_PADRAO;
+
 function stepper(q) {
   const p = S.projeto;
   const ok = {
-    orc: !!(p.nome && p.nome.trim() && q.horas > 0),
-    etapas: !p.etapas || q.fases.length > 0,
-    cfg: !!p.cfgVisto,
+    dados: !!(p.nome && p.nome.trim()),
+    orc: q.horas > 0 || q.itens.length > 0 || q.extras.length > 0,
+    etapas: !faltaDescrever(q).length,
+    cfg: true,   // já vem com texto padrão
     gerar: !!p.pdfFeito
   };
-  const txt = {orc: ['Pendente', 'Pronto'], etapas: ['Pendente', p.etapas ? 'Pronto' : 'Não incluída'], cfg: ['Para conferir', 'Conferido'], gerar: ['Aguardando', 'Gerado']};
+  const txt = {dados: ['Pendente', 'Pronto'], orc: ['Pendente', 'Pronto'], etapas: ['Pendente', 'Pronto'], cfg: ['', textosPadrao(p) ? 'Texto padrão' : 'Personalizado'], gerar: ['Aguardando', 'Gerado']};
   document.querySelectorAll('.st').forEach((b, i) => {
     const k = b.dataset.tab;
     b.classList.toggle('done', ok[k]);
@@ -128,9 +162,9 @@ function stepper(q) {
     b.querySelector('small').textContent = txt[k][ok[k] ? 1 : 0];
   });
   const falta = [];
-  if (!ok.orc) falta.push(['orc', 'Orçamento: preencha o nome do projeto e as horas']);
-  if (!ok.etapas) falta.push(['etapas', 'Etapas: adicione as fases (ou escolha "Não, só o orçamento")']);
-  if (!ok.cfg) falta.push(['cfg', 'Textos e condições: confira os textos do PDF']);
+  if (!ok.dados) falta.push(['dados', 'Dados: preencha o nome do projeto']);
+  if (!ok.orc) falta.push(['orc', 'Orçamento: preencha as horas ou os custos']);
+  faltaDescrever(q).forEach(t => falta.push(['etapas', t]));
   $('pend').innerHTML = falta.length
     ? falta.map(([k, t]) => `<span data-goto="${k}">${t}</span>`).join('')
     : '<span class="okk">Tudo certo: pode gerar o PDF.</span>';

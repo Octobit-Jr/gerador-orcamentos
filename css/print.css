@@ -30,7 +30,7 @@
 
   /* ---------- páginas de conteúdo ---------- */
   #print .sec { break-before:page; }
-  #print .sh { display:flex; align-items:center; gap:5mm; margin:0 0 8mm; padding-bottom:5mm; border-bottom:2px solid #761bef; }
+  #print .sh { display:flex; align-items:center; gap:5mm; margin:0 0 8mm; padding-bottom:5mm; border-bottom:2px solid; border-image:linear-gradient(90deg,#761bef,#bbf67e) 1; }
   #print .sh-n { font-size:34pt; font-weight:700; line-height:1; color:#761bef; }
   #print .sh small { display:block; font-size:8pt; letter-spacing:.2em; text-transform:uppercase; color:#8a8a92; }
   #print .sh h2 { margin:1mm 0 0; font-size:22pt; line-height:1.1; color:#010101; letter-spacing:-.01em; }
@@ -128,6 +128,7 @@
   #print .vb-r b { display:block; font-size:17pt; color:#010101; letter-spacing:-.01em; }
   #print .vb-r small { display:block; color:#777; font-size:9pt; margin-top:.5mm; }
   #print .vb-r strong { color:#010101; }
+  #print .vb-r small.dc { color:#3f6b17; font-weight:700; }
   #print .rs { margin-top:5mm; break-inside:avoid; }
   #print .rs .tb td { padding:2.2mm 3mm; }
   #print .rs .grand { margin-top:3mm; padding:4.5mm 7mm; }

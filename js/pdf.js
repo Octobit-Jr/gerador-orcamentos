@@ -22,8 +22,7 @@ function buildPrint() {
   const logo = document.querySelector('header img').src;
   const hoje = new Date().toLocaleDateString('pt-BR', {day:'numeric', month:'long', year:'numeric'});
   const validade = Math.round(num(p.validade));
-  const com = !!p.etapas;                                   // incluir descrição, fases e cronograma?
-  const sem = com ? q.semanas : Math.max(0, num(p.semanas));
+  const sem = q.semanas;
   const prazo = sem ? `${sem} semana${sem > 1 ? 's' : ''}` : '';
   const contrato = q.meses ? `${q.meses} ${q.meses > 1 ? 'meses' : 'mês'}` : '';
   const nome = p.nome || 'Projeto';
@@ -50,7 +49,7 @@ function buildPrint() {
 
   /* ---- sobre o projeto ---- */
   const cards = [['Cliente', p.cliente], ['Projeto', nome], ['Prazo de execução', prazo], ['Vigência do contrato', contrato]].filter(x => x[1]);
-  const sobre = !com ? '' : `
+  const sobre = `
   <section class="sec">
     ${head('Sobre o projeto', 'Visão geral')}
     <div class="cards">${cards.map(([k, v]) => `<div class="ci"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
@@ -58,7 +57,7 @@ function buildPrint() {
   </section>`;
 
   /* ---- fases ---- */
-  const fases = com && q.fases.length ? `
+  const fases = q.fases.length ? `
   <section class="sec">
     ${head('Fases do projeto', 'Como vamos executar')}
     ${q.fases.map((f, i) => `
@@ -72,9 +71,16 @@ function buildPrint() {
       </div>`).join('')}
   </section>` : '';
 
+  /* ---- manutenção (sempre que há infraestrutura) ---- */
+  const manut = q.temInfra && (p.manutencao || '').trim() ? `
+  <section class="sec">
+    ${head('Manutenção', 'Características do serviço')}
+    <div class="md">${mdToHtml(p.manutencao)}</div>
+  </section>` : '';
+
   /* ---- cronograma ---- */
   let crono = '';
-  if (com && q.fases.some(f => f.s)) {
+  if (q.fases.some(f => f.s)) {
     const tot = Math.max(q.semanasFases, q.semanas) || 1, passo = Math.ceil(tot / 16);
     crono = `
   <section class="sec">
@@ -96,36 +102,52 @@ function buildPrint() {
   /* ---- investimento ---- */
   const fill = t => String(t || '').replace(/\{semanas\}/g, prazo || 'o prazo combinado').replace(/\{meses\}/g, contrato || 'todo o período do contrato');
   const md1 = t => t && t.trim() ? mdToHtml(fill(t)) : '';
-  const temMensal = q.finalMensal > 0;
+  // presença de cada parte pelo preço cheio, para um desconto de 100% não sumir com o bloco
+  const temDev = q.devBruto > 0, temMensal = q.infraMBruto > 0, temExtras = q.extrasBruto > 0;
+  const soInfra = temMensal && !temDev;
+  const txtMensal = soInfra && p.descMensal === DESC_MENSAL_PADRAO ? DESC_MENSAL_SO_INFRA : p.descMensal;
+  // textos padrão: mostra só o que se aplica a este orçamento (textos editados saem como estão)
+  let pagamento = p.pagamento || '', condicoes = p.condicoes || '';
+  if (pagamento === PAGAMENTO_PADRAO) {
+    if (!temDev && !temExtras) pagamento = pagamento.replace(/\n- \*\*Projeto:\*\*.*/, '');
+    if (!temDev) pagamento = pagamento.replace('a partir da entrega do projeto', 'a partir da assinatura do contrato');
+    if (!temMensal) pagamento = pagamento.replace(/\n- \*\*Mensalidade:\*\*.*/, '');
+  }
+  if (condicoes === CONDICOES_PADRAO && !temMensal) condicoes = condicoes.replace(/\n- O valor total do contrato já considera a mensalidade.*/, '');
+  // abaixo do valor de um item com desconto (próprio ou geral): valor cheio e desconto
+  const abaixo = (cheio, final, rotulo = 'Valor sem desconto') => cheio - final > 0.005
+    ? `<small>${rotulo}: ${brl(cheio)}</small><small class="dc">Desconto: − ${brl(cheio - final)}</small>` : '';
   const nota = [temMensal && q.meses ? `Em um contrato de ${contrato}, a mensalidade corresponde a todo o período de vigência e já compõe o valor total do contrato.` : '',
                 validade ? `Proposta válida por ${validade} dias a partir de ${hoje}.` : ''].filter(Boolean).join(' ');
   const inv = `
   <section class="sec">
     ${head('Investimento', 'Valores da proposta')}
-    ${!com ? `<div class="cards c4">${cards.map(([k, v]) => `<div class="ci"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>` : ''}
 
+    ${temDev ? `
     <div class="vb">
-      <div class="vb-l"><span class="chip">Pagamento único</span><h3>Valor do projeto</h3>${md1(p.descUnico)}</div>
-      <div class="vb-r"><b>${brl(q.finalUnico)}</b></div>
-    </div>
+      <div class="vb-l"><span class="chip">Pagamento único</span><h3>Desenvolvimento</h3>${md1(p.descUnico)}</div>
+      <div class="vb-r"><b>${brl(q.finalDev)}</b>${abaixo(q.devBruto, q.finalDev)}</div>
+    </div>` : ''}
     ${temMensal ? `
     <div class="vb">
-      <div class="vb-l"><span class="chip chip-g">${q.meses ? `${q.meses} mensalidades` : 'Recorrente'}</span><h3>Mensalidade</h3>${md1(p.descMensal)}</div>
-      <div class="vb-r"><b>${brl(q.finalMensal)}</b><small>por mês</small>${q.meses ? `<small>${q.meses} × ${brl(q.finalMensal)} = <strong>${brl(q.finalMensal * q.meses)}</strong></small>` : ''}</div>
+      <div class="vb-l"><span class="chip chip-g">${q.meses ? `${q.meses} mensalidades` : 'Recorrente'}</span><h3>Infraestrutura</h3>${md1(txtMensal)}</div>
+      <div class="vb-r"><b>${brl(q.finalMensal)}</b><small>por mês</small>${q.meses ? `<small>${q.meses} × ${brl(q.finalMensal)} = <strong>${brl(q.finalMensal * q.meses)}</strong></small>` : ''}${abaixo(q.infraBruto, q.finalInfra, 'No contrato, sem desconto')}</div>
+    </div>` : ''}
+
+    ${temExtras ? `
+    <div class="vb">
+      <div class="vb-l"><span class="chip">Pagamento único</span><h3>Custos extras</h3></div>
+      <div class="vb-r"><b>${brl(q.finalExtras)}</b>${abaixo(q.extrasBruto, q.finalExtras)}</div>
     </div>` : ''}
 
     <div class="rs">
       <h3 class="sub">Resumo do investimento</h3>
-      <table class="tb"><tbody>
-        <tr><td>Valor referente ao projeto <span class="dim">(pagamento único)</span></td><td class="r">${brl(q.finalUnico)}</td></tr>
-        ${temMensal && q.meses ? `<tr><td>Valor referente à mensalidade <span class="dim">(${q.meses} × ${brl(q.finalMensal)}, durante a vigência do contrato)</span></td><td class="r">${brl(q.finalMensal * q.meses)}</td></tr>` : ''}
-        ${q.desconto ? `<tr class="mut"><td>Desconto comercial já incluído nos valores acima</td><td class="r">− ${brl(q.desconto)}</td></tr>` : ''}
-      </tbody></table>
+      ${tabelaResumo(q, 'tb')}
       <div class="grand"><span>Valor total do contrato</span><b>${brl(q.total)}</b></div>
       ${nota ? `<p class="note">${nota}</p>` : ''}
     </div>
 
-    ${p.pagamento && p.pagamento.trim() ? `<div class="pay"><h3 class="sub">Formas de pagamento</h3><div class="md">${mdToHtml(fill(p.pagamento))}</div></div>` : ''}
+    ${pagamento.trim() ? `<div class="pay"><h3 class="sub">Formas de pagamento</h3><div class="md">${mdToHtml(fill(pagamento))}</div></div>` : ''}
   </section>`;
 
   /* ---- condições, próximos passos e aceite ---- */
@@ -133,7 +155,7 @@ function buildPrint() {
   const cond = `
   <section class="sec">
     ${head('Condições e próximos passos', 'Para avançarmos')}
-    ${p.condicoes && p.condicoes.trim() ? `<div class="md">${mdToHtml(p.condicoes)}</div>` : ''}
+    ${condicoes.trim() ? `<div class="md">${mdToHtml(condicoes)}</div>` : ''}
     <h3 class="sub">Próximos passos</h3>
     <div class="steps">${passos.map((s, i) => `<div><b>${i + 1}</b><span>${s}</span></div>`).join('')}</div>
     <h3 class="sub">Aceite da proposta</h3>
@@ -160,10 +182,12 @@ function buildPrint() {
   let st = document.getElementById('pstyle');
   if (!st) { st = document.createElement('style'); st.id = 'pstyle'; document.head.appendChild(st); }
   st.textContent = pageCss(e);
-  $('print').innerHTML = capa + sobre + fases + crono + inv + cond + fim;
+  $('print').innerHTML = capa + sobre + fases + manut + crono + inv + cond + fim;
 }
 
 $('pdf').onclick = () => {
+  const falta = faltaDescrever(quote());
+  if (falta.length) { alert('Antes de gerar o PDF:\n\n' + falta.join('\n')); irPara('etapas'); return; }
   buildPrint();
   const t = document.title;
   document.title = `Proposta - ${S.projeto.nome || 'Projeto'}${S.projeto.cliente ? ' - ' + S.projeto.cliente : ''}`;
